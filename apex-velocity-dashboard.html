@@ -1,0 +1,2211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Apex Velocity Dashboard</title>
+
+<!-- Tailwind CSS CDN -->
+<script src="https://cdn.tailwindcss.com"></script>
+
+<!-- Chart.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<!-- Lucide Icons CDN -->
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+
+<!-- Google Fonts: Rajdhani (display) + DM Mono (code/numbers) -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+<style>
+  /* ===== CSS VARIABLES & BASE ===== */
+  :root {
+    --bg-base:       #0b1120;
+    --bg-card:       #141c2e;
+    --bg-sidebar:    #0f1729;
+    --bg-input:      #1a2540;
+    --bg-hover:      #1e2d4a;
+    --purple:        #8b5cf6;
+    --purple-dim:    #6d3fd6;
+    --purple-glow:   rgba(139,92,246,0.18);
+    --blue:          #3b82f6;
+    --blue-dim:      #2563eb;
+    --blue-glow:     rgba(59,130,246,0.18);
+    --cyan:          #22d3ee;
+    --green:         #10b981;
+    --red:           #f43f5e;
+    --amber:         #f59e0b;
+    --text-primary:  #f0f4ff;
+    --text-secondary:#8899bb;
+    --text-muted:    #4a5a7a;
+    --border:        #1f2e4a;
+    --border-bright: #2a3d60;
+    --scrollbar-w:   6px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg-base);
+    color: var(--text-primary);
+    font-family: 'Inter', sans-serif;
+    font-size: 14px;
+    overflow: hidden;
+  }
+
+  /* ===== CUSTOM SCROLLBAR ===== */
+  ::-webkit-scrollbar { width: var(--scrollbar-w); height: var(--scrollbar-w); }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 99px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--purple-dim); }
+
+  /* ===== LAYOUT ===== */
+  #app { display: flex; height: 100vh; width: 100vw; overflow: hidden; }
+
+  /* ===== SIDEBAR ===== */
+  #sidebar {
+    width: 220px;
+    min-width: 220px;
+    background: var(--bg-sidebar);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    position: relative;
+    z-index: 10;
+  }
+
+  .sidebar-logo {
+    padding: 20px 18px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar-logo .logo-text {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    background: linear-gradient(120deg, var(--purple), var(--blue));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    line-height: 1.2;
+  }
+  .sidebar-logo .logo-sub {
+    font-size: 10px;
+    color: var(--text-muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+
+  .nav-section-label {
+    font-size: 9px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    padding: 16px 18px 6px;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 18px;
+    cursor: pointer;
+    border-radius: 0;
+    transition: all 0.18s ease;
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 500;
+    border-left: 2px solid transparent;
+    user-select: none;
+  }
+  .nav-item:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .nav-item.active {
+    background: var(--purple-glow);
+    color: var(--purple);
+    border-left-color: var(--purple);
+  }
+  .nav-item .nav-icon { width: 16px; height: 16px; flex-shrink: 0; }
+
+  .sidebar-footer {
+    margin-top: auto;
+    padding: 14px 18px;
+    border-top: 1px solid var(--border);
+  }
+  .clock-display {
+    font-family: 'DM Mono', monospace;
+    font-size: 22px;
+    font-weight: 500;
+    color: var(--text-primary);
+    letter-spacing: 0.04em;
+  }
+  .clock-date {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  /* ===== MAIN CONTENT ===== */
+  #main {
+    flex: 1;
+    overflow-y: auto;
+    background: var(--bg-base);
+    position: relative;
+  }
+
+  /* Grid background */
+  #main::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 48px 48px;
+    opacity: 0.25;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ===== PAGE PANELS ===== */
+  .page {
+    display: none;
+    padding: 24px;
+    position: relative;
+    z-index: 1;
+    min-height: 100%;
+    animation: fadeIn 0.22s ease;
+  }
+  .page.active { display: block; }
+
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  /* ===== TYPOGRAPHY ===== */
+  .page-title {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    background: linear-gradient(120deg, var(--text-primary) 40%, var(--purple));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 4px;
+  }
+  .page-sub { font-size: 12px; color: var(--text-muted); margin-bottom: 22px; letter-spacing: 0.06em; }
+
+  /* ===== CARDS ===== */
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .card:hover { border-color: var(--border-bright); }
+  .card-title {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .card-title i { color: var(--purple); width:16px; height:16px; }
+
+  /* ===== STAT CHIPS (Dashboard overview) ===== */
+  .stat-chip {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    position: relative;
+    overflow: hidden;
+  }
+  .stat-chip::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .stat-chip.purple::after { background: linear-gradient(90deg, var(--purple), transparent); }
+  .stat-chip.blue::after   { background: linear-gradient(90deg, var(--blue), transparent); }
+  .stat-chip.green::after  { background: linear-gradient(90deg, var(--green), transparent); }
+  .stat-chip.amber::after  { background: linear-gradient(90deg, var(--amber), transparent); }
+  .stat-label { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); }
+  .stat-value { font-family: 'DM Mono', monospace; font-size: 26px; font-weight: 500; color: var(--text-primary); }
+  .stat-delta { font-size: 11px; }
+  .stat-delta.pos { color: var(--green); }
+  .stat-delta.neg { color: var(--red); }
+
+  /* ===== FORM ELEMENTS ===== */
+  .inp {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text-primary);
+    padding: 8px 12px;
+    font-size: 13px;
+    font-family: 'Inter', sans-serif;
+    outline: none;
+    transition: border-color 0.18s, box-shadow 0.18s;
+    width: 100%;
+  }
+  .inp:focus { border-color: var(--purple); box-shadow: 0 0 0 3px var(--purple-glow); }
+  .inp::placeholder { color: var(--text-muted); }
+
+  select.inp option { background: var(--bg-card); }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    border: none;
+    transition: all 0.18s ease;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 13px;
+  }
+  .btn-purple { background: var(--purple); color: #fff; }
+  .btn-purple:hover { background: var(--purple-dim); box-shadow: 0 0 14px var(--purple-glow); }
+  .btn-blue { background: var(--blue); color: #fff; }
+  .btn-blue:hover { background: var(--blue-dim); box-shadow: 0 0 14px var(--blue-glow); }
+  .btn-ghost { background: transparent; color: var(--text-secondary); border: 1px solid var(--border); }
+  .btn-ghost:hover { color: var(--text-primary); border-color: var(--border-bright); background: var(--bg-hover); }
+  .btn-danger { background: transparent; color: var(--red); border: 1px solid transparent; }
+  .btn-danger:hover { border-color: var(--red); background: rgba(244,63,94,0.1); }
+  .btn-sm { padding: 5px 10px; font-size: 11px; }
+
+  /* ===== TASK MANAGER ===== */
+  .task-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 6px;
+    transition: border-color 0.18s;
+    animation: slideIn 0.2s ease;
+  }
+  .task-item:hover { border-color: var(--border-bright); }
+  .task-item.done { opacity: 0.45; }
+  .task-item.done .task-text { text-decoration: line-through; color: var(--text-muted); }
+
+  @keyframes slideIn { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+
+  .task-check {
+    width: 18px; height: 18px; min-width: 18px;
+    border-radius: 5px;
+    border: 2px solid var(--border-bright);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.18s;
+    background: transparent;
+  }
+  .task-check.checked { background: var(--purple); border-color: var(--purple); }
+  .task-text { flex: 1; font-size: 13px; }
+  .priority-badge {
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 2px 7px;
+    border-radius: 99px;
+    font-weight: 600;
+  }
+  .badge-priority { background: rgba(244,63,94,0.15); color: var(--red); border: 1px solid rgba(244,63,94,0.25); }
+  .badge-support  { background: rgba(59,130,246,0.15); color: var(--blue); border: 1px solid rgba(59,130,246,0.25); }
+
+  /* ===== TRADING JOURNAL ===== */
+  .journal-table { width: 100%; border-collapse: collapse; }
+  .journal-table th {
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    padding: 8px 10px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  .journal-table td {
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--text-secondary);
+    font-family: 'DM Mono', monospace;
+  }
+  .journal-table tr:last-child td { border-bottom: none; }
+  .journal-table tr:hover td { background: var(--bg-hover); }
+  .result-w { color: var(--green); font-weight: 600; }
+  .result-l { color: var(--red); font-weight: 600; }
+  .pl-pos { color: var(--green); }
+  .pl-neg { color: var(--red); }
+
+  /* ===== LOT CALCULATOR ===== */
+  .calc-result {
+    background: linear-gradient(135deg, rgba(139,92,246,0.12), rgba(59,130,246,0.06));
+    border: 1px solid var(--purple-glow);
+    border-radius: 10px;
+    padding: 20px;
+    text-align: center;
+  }
+  .calc-result .result-label { font-size: 11px; letter-spacing: 0.1em; color: var(--text-muted); text-transform: uppercase; }
+  .calc-result .result-value { font-family: 'DM Mono', monospace; font-size: 40px; color: var(--purple); font-weight: 500; margin-top: 4px; }
+  .calc-result .result-unit  { font-size: 13px; color: var(--text-secondary); }
+
+  /* ===== RICH TEXT EDITOR ===== */
+  .editor-toolbar {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    padding: 10px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-input);
+    border-radius: 8px 8px 0 0;
+  }
+  .tb-btn {
+    padding: 5px 8px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    border: 1px solid transparent;
+    background: transparent;
+    transition: all 0.15s;
+    font-family: 'DM Mono', monospace;
+    min-width: 28px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .tb-btn:hover { background: var(--bg-hover); color: var(--text-primary); border-color: var(--border); }
+  .tb-btn.active { background: var(--purple-glow); color: var(--purple); border-color: var(--purple); }
+  #noteEditor {
+    min-height: 260px;
+    padding: 16px;
+    outline: none;
+    background: var(--bg-input);
+    border-radius: 0 0 8px 8px;
+    border: 1px solid var(--border);
+    border-top: none;
+    color: var(--text-primary);
+    font-size: 13.5px;
+    line-height: 1.7;
+    overflow-y: auto;
+  }
+  #noteEditor h1 { font-family: 'Rajdhani', sans-serif; font-size: 22px; font-weight: 700; margin-bottom: 8px; color: var(--text-primary); }
+  #noteEditor h2 { font-family: 'Rajdhani', sans-serif; font-size: 18px; font-weight: 600; margin-bottom: 6px; color: var(--text-primary); }
+  #noteEditor ul, #noteEditor ol { padding-left: 20px; }
+  #noteEditor blockquote { border-left: 3px solid var(--purple); padding-left: 12px; color: var(--text-secondary); font-style: italic; }
+
+  /* ===== SPREADSHEET ===== */
+  .spreadsheet-wrap { overflow-x: auto; }
+  .spreadsheet { border-collapse: collapse; min-width: 700px; width: 100%; }
+  .spreadsheet th {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    padding: 6px 8px;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    text-align: center;
+    min-width: 80px;
+  }
+  .spreadsheet td {
+    border: 1px solid var(--border);
+    padding: 0;
+  }
+  .spreadsheet td input {
+    width: 100%;
+    height: 100%;
+    padding: 7px 8px;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text-primary);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    transition: background 0.15s;
+  }
+  .spreadsheet td input:focus { background: rgba(139,92,246,0.08); }
+  .spreadsheet td:first-child { background: var(--bg-input); }
+  .spreadsheet td:first-child input { color: var(--text-muted); font-weight: 500; text-align: center; }
+
+  /* ===== WATCHLIST ===== */
+  .watch-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 14px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 6px;
+    transition: border-color 0.18s;
+    animation: slideIn 0.2s ease;
+  }
+  .watch-item:hover { border-color: var(--border-bright); }
+  .watch-symbol {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-primary);
+    min-width: 80px;
+  }
+  .watch-meta { flex: 1; font-size: 12px; color: var(--text-muted); }
+  .watch-price { font-family: 'DM Mono', monospace; font-size: 13px; color: var(--cyan); }
+  .watch-note-tag {
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 99px;
+    background: rgba(34,211,238,0.1);
+    border: 1px solid rgba(34,211,238,0.2);
+    color: var(--cyan);
+  }
+
+  /* ===== POMODORO TIMER ===== */
+  .timer-circle-wrap {
+    position: relative;
+    width: 220px; height: 220px;
+    margin: 0 auto;
+  }
+  .timer-svg { transform: rotate(-90deg); }
+  .timer-ring-bg { fill: none; stroke: var(--border); stroke-width: 10; }
+  .timer-ring-progress { fill: none; stroke-width: 10; stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
+  .timer-text-wrap {
+    position: absolute;
+    inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .timer-display { font-family: 'DM Mono', monospace; font-size: 44px; font-weight: 500; letter-spacing: 0.04em; }
+  .timer-label { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-muted); margin-top: 2px; }
+  .timer-mode-btn {
+    padding: 6px 16px;
+    border-radius: 99px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    letter-spacing: 0.06em;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-secondary);
+    transition: all 0.18s;
+  }
+  .timer-mode-btn.active { background: var(--purple-glow); border-color: var(--purple); color: var(--purple); }
+
+  /* ===== CHARTS ===== */
+  .chart-wrap { position: relative; }
+
+  /* ===== MISC ===== */
+  .divider { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+  .tag-pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 10px;
+    border-radius: 99px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .tag-green { background: rgba(16,185,129,0.12); color: var(--green); border: 1px solid rgba(16,185,129,0.2); }
+  .tag-red   { background: rgba(244,63,94,0.12); color: var(--red); border: 1px solid rgba(244,63,94,0.2); }
+  .tag-blue  { background: rgba(59,130,246,0.12); color: var(--blue); border: 1px solid rgba(59,130,246,0.2); }
+  .tag-amber { background: rgba(245,158,11,0.12); color: var(--amber); border: 1px solid rgba(245,158,11,0.2); }
+
+  /* Scrollable table container */
+  .table-scroll { overflow-y: auto; max-height: 320px; }
+
+  /* Focus session log */
+  .session-log { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text-muted); }
+  .session-log span { display: block; padding: 3px 0; border-bottom: 1px solid var(--border); }
+
+  /* Notification toast */
+  #toast {
+    position: fixed; bottom: 24px; right: 24px;
+    background: var(--purple);
+    color: #fff;
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    z-index: 999;
+    opacity: 0;
+    transform: translateY(12px);
+    transition: all 0.25s ease;
+    pointer-events: none;
+  }
+  #toast.show { opacity: 1; transform: none; }
+
+  /* Blink animation for timer */
+  @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+  .blink { animation: blink 1s infinite; }
+
+  /* Responsive grid helpers */
+  .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .g3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  .g4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 14px; }
+  .g12 { display: grid; grid-template-columns: 1fr 2fr; gap: 16px; }
+  .g21 { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+</style>
+
+<!-- Tailwind config -->
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          base: '#0b1120',
+          card: '#141c2e',
+          sidebar: '#0f1729',
+          purple: { DEFAULT: '#8b5cf6', dim: '#6d3fd6' },
+          blue: { DEFAULT: '#3b82f6' },
+        }
+      }
+    }
+  }
+</script>
+</head>
+
+<body>
+<div id="app">
+
+  <!-- ==================== SIDEBAR ==================== -->
+  <aside id="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-text">APEX VELOCITY</div>
+      <div class="logo-sub">Trading &amp; Business OS</div>
+    </div>
+
+    <!-- Navigation Items -->
+    <div class="nav-section-label">Overview</div>
+    <div class="nav-item active" data-page="dashboard">
+      <i data-lucide="layout-dashboard" class="nav-icon"></i> Dashboard
+    </div>
+
+    <div class="nav-section-label">Trading</div>
+    <div class="nav-item" data-page="journal">
+      <i data-lucide="book-open" class="nav-icon"></i> Trading Journal
+    </div>
+    <div class="nav-item" data-page="calculator">
+      <i data-lucide="calculator" class="nav-icon"></i> Lot Calculator
+    </div>
+    <div class="nav-item" data-page="watchlist">
+      <i data-lucide="eye" class="nav-icon"></i> Watchlist
+    </div>
+
+    <div class="nav-section-label">Analytics</div>
+    <div class="nav-item" data-page="analytics">
+      <i data-lucide="bar-chart-2" class="nav-icon"></i> Performance
+    </div>
+    <div class="nav-item" data-page="growth">
+      <i data-lucide="trending-up" class="nav-icon"></i> P&L Curve
+    </div>
+
+    <div class="nav-section-label">Productivity</div>
+    <div class="nav-item" data-page="tasks">
+      <i data-lucide="check-square" class="nav-icon"></i> Task Manager
+    </div>
+    <div class="nav-item" data-page="discipline">
+      <i data-lucide="target" class="nav-icon"></i> Discipline
+    </div>
+    <div class="nav-item" data-page="notes">
+      <i data-lucide="file-text" class="nav-icon"></i> Notes Editor
+    </div>
+    <div class="nav-item" data-page="spreadsheet">
+      <i data-lucide="table" class="nav-icon"></i> Spreadsheet
+    </div>
+    <div class="nav-item" data-page="timer">
+      <i data-lucide="timer" class="nav-icon"></i> Focus Timer
+    </div>
+
+    <!-- Clock -->
+    <div class="sidebar-footer">
+      <div class="clock-display" id="clock">00:00:00</div>
+      <div class="clock-date" id="clockDate">—</div>
+    </div>
+  </aside>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main id="main">
+
+    <!-- ===== PAGE: DASHBOARD ===== -->
+    <div class="page active" id="page-dashboard">
+      <div class="page-title">Apex Velocity</div>
+      <div class="page-sub">TRADING &amp; BUSINESS COMMAND CENTER</div>
+
+      <!-- Stat chips -->
+      <div class="g4" style="margin-bottom:18px;">
+        <div class="stat-chip purple">
+          <div class="stat-label">Total Trades</div>
+          <div class="stat-value" id="dash-total-trades">0</div>
+          <div class="stat-delta" id="dash-trade-delta">From journal</div>
+        </div>
+        <div class="stat-chip blue">
+          <div class="stat-label">Win Rate</div>
+          <div class="stat-value" id="dash-winrate">0%</div>
+          <div class="stat-delta pos" id="dash-winrate-delta">—</div>
+        </div>
+        <div class="stat-chip green">
+          <div class="stat-label">Net P&L</div>
+          <div class="stat-value" id="dash-pnl">$0</div>
+          <div class="stat-delta" id="dash-pnl-delta">Cumulative</div>
+        </div>
+        <div class="stat-chip amber">
+          <div class="stat-label">Tasks Done</div>
+          <div class="stat-value" id="dash-tasks">0/0</div>
+          <div class="stat-delta" id="dash-tasks-delta">Today</div>
+        </div>
+      </div>
+
+      <!-- Charts Row -->
+      <div class="g3" style="margin-bottom:18px;">
+        <div class="card">
+          <div class="card-title"><i data-lucide="pie-chart"></i> Win/Loss Ratio</div>
+          <div class="chart-wrap" style="height:180px">
+            <canvas id="dashDonut"></canvas>
+          </div>
+        </div>
+        <div class="card" style="grid-column: span 2;">
+          <div class="card-title"><i data-lucide="trending-up"></i> P&L Growth Curve</div>
+          <div class="chart-wrap" style="height:180px">
+            <canvas id="dashLine"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent Journal + Watchlist preview -->
+      <div class="g2">
+        <div class="card">
+          <div class="card-title"><i data-lucide="book-open"></i> Recent Trades</div>
+          <div class="table-scroll">
+            <table class="journal-table" id="dash-recent-table">
+              <thead>
+                <tr>
+                  <th>Pair</th><th>Setup</th><th>Result</th><th>P/L</th>
+                </tr>
+              </thead>
+              <tbody id="dash-recent-body">
+                <tr><td colspan="4" style="color:var(--text-muted);text-align:center;padding:20px">No trades yet</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title"><i data-lucide="eye"></i> Watchlist Preview</div>
+          <div id="dash-watchlist-preview" style="color:var(--text-muted);font-size:12px;text-align:center;padding:20px">
+            Nothing on watchlist yet
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== PAGE: TASK MANAGER ===== -->
+    <div class="page" id="page-tasks">
+      <div class="page-title">Task Manager</div>
+      <div class="page-sub">DUAL-CATEGORY PRIORITY SYSTEM</div>
+
+      <!-- Input Form -->
+      <div class="card" style="margin-bottom:18px;">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <input type="text" class="inp" id="taskInput" placeholder="Enter task description..." style="flex:1;min-width:200px;" />
+          <select class="inp" id="taskCategory" style="width:160px;">
+            <option value="priority">🔴 Priority / Wajib</option>
+            <option value="support">🔵 Support / Pendukung</option>
+          </select>
+          <button class="btn btn-purple" onclick="addTask()">
+            <i data-lucide="plus" style="width:14px;height:14px;"></i> Add Task
+          </button>
+        </div>
+      </div>
+
+      <div class="g2">
+        <!-- Priority Tasks -->
+        <div class="card">
+          <div class="card-title">
+            <i data-lucide="alert-circle"></i> Priority / Wajib
+            <span class="tag-pill tag-red" style="margin-left:auto;" id="priority-count">0</span>
+          </div>
+          <div id="priority-tasks-list"></div>
+          <div id="priority-empty" style="color:var(--text-muted);font-size:12px;text-align:center;padding:20px;">No priority tasks</div>
+        </div>
+
+        <!-- Support Tasks -->
+        <div class="card">
+          <div class="card-title">
+            <i data-lucide="zap"></i> Support / Pendukung
+            <span class="tag-pill tag-blue" style="margin-left:auto;" id="support-count">0</span>
+          </div>
+          <div id="support-tasks-list"></div>
+          <div id="support-empty" style="color:var(--text-muted);font-size:12px;text-align:center;padding:20px;">No support tasks</div>
+        </div>
+      </div>
+
+      <!-- Progress Bar -->
+      <div class="card" style="margin-top:18px;">
+        <div class="card-title"><i data-lucide="activity"></i> Daily Completion</div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div style="flex:1;background:var(--bg-input);border-radius:99px;height:8px;overflow:hidden;">
+            <div id="task-progress-bar" style="height:100%;background:linear-gradient(90deg,var(--purple),var(--blue));border-radius:99px;transition:width 0.4s ease;width:0%;"></div>
+          </div>
+          <div style="font-family:'DM Mono',monospace;font-size:14px;color:var(--text-primary);min-width:42px;" id="task-progress-pct">0%</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== PAGE: TRADING JOURNAL ===== -->
+    <div class="page" id="page-journal">
+      <div class="page-title">Trading Journal</div>
+      <div class="page-sub">TRACK EVERY TRADE — BUILD EDGE</div>
+
+      <!-- Input Form -->
+      <div class="card" style="margin-bottom:18px;">
+        <div class="card-title"><i data-lucide="plus-circle"></i> Log New Trade</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px;">
+          <input type="date" class="inp" id="j-date" />
+          <input type="text" class="inp" id="j-pair" placeholder="Pair (e.g. EURUSD)" />
+          <input type="text" class="inp" id="j-setup" placeholder="Setup (e.g. BoS)" />
+          <select class="inp" id="j-result">
+            <option value="W">WIN ✅</option>
+            <option value="L">LOSS ❌</option>
+          </select>
+          <input type="number" class="inp" id="j-pl" placeholder="P/L ($)" step="0.01" />
+          <input type="text" class="inp" id="j-note" placeholder="Note / observation" style="grid-column:span 2;" />
+        </div>
+        <button class="btn btn-purple" onclick="addJournalEntry()">
+          <i data-lucide="save" style="width:14px;height:14px;"></i> Log Trade
+        </button>
+      </div>
+
+      <!-- Journal Table -->
+      <div class="card">
+        <div class="card-title">
+          <i data-lucide="list"></i> Trade History
+          <button class="btn btn-ghost btn-sm" style="margin-left:auto;" onclick="clearJournal()">Clear All</button>
+        </div>
+        <div class="table-scroll">
+          <table class="journal-table" id="journalTable">
+            <thead>
+              <tr>
+                <th>Date</th><th>Pair</th><th>Setup</th><th>Result</th><th>P/L ($)</th><th>Note</th><th></th>
+              </tr>
+            </thead>
+            <tbody id="journal-tbody">
+              <tr><td colspan="7" style="color:var(--text-muted);text-align:center;padding:24px;">No trades logged yet. Start journaling!</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== PAGE: LOT CALCULATOR ===== -->
+    <div class="page" id="page-calculator">
+      <div class="page-title">Lot & Risk Calculator</div>
+      <div class="page-sub">ADVANCED POSITION SIZING ENGINE</div>
+
+      <div class="g12">
+        <!-- Inputs -->
+        <div style="display:flex;flex-direction:column;gap:14px;">
+          <div class="card">
+            <div class="card-title"><i data-lucide="dollar-sign"></i> Account Parameters</div>
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              <div>
+                <label style="font-size:11px;color:var(--text-muted);letter-spacing:0.1em;text-transform:uppercase;display:block;margin-bottom:5px;">Account Balance ($)</label>
+                <input type="number" class="inp" id="calc-balance" value="10000" min="0" oninput="calculateLot()" />
+              </div>
+              <div>
+                <label style="font-size:11px;color:var(--text-muted);letter-spacing:0.1em;text-transform:uppercase;display:block;margin-bottom:5px;">Risk Percentage (%)</label>
+                <input type="number" class="inp" id="calc-risk" value="1" min="0" max="100" step="0.1" oninput="calculateLot()" />
+              </div>
+              <div>
+                <label style="font-size:11px;color:var(--text-muted);letter-spacing:0.1em;text-transform:uppercase;display:block;margin-bottom:5px;">Stop Loss (Pips)</label>
+                <input type="number" class="inp" id="calc-sl" value="20" min="1" oninput="calculateLot()" />
+              </div>
+              <div>
+                <label style="font-size:11px;color:var(--text-muted);letter-spacing:0.1em;text-transform:uppercase;display:block;margin-bottom:5px;">Pip Value (per lot)</label>
+                <select class="inp" id="calc-pipval" oninput="calculateLot()">
+                  <option value="10">$10 (Standard - Forex Majors)</option>
+                  <option value="1">$1 (Mini Lot)</option>
+                  <option value="0.1">$0.10 (Micro Lot)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Risk/Reward -->
+          <div class="card">
+            <div class="card-title"><i data-lucide="sliders"></i> Risk/Reward</div>
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              <div>
+                <label style="font-size:11px;color:var(--text-muted);letter-spacing:0.1em;text-transform:uppercase;display:block;margin-bottom:5px;">Take Profit (Pips)</label>
+                <input type="number" class="inp" id="calc-tp" value="40" min="1" oninput="calculateLot()" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Results -->
+        <div style="display:flex;flex-direction:column;gap:14px;">
+          <div class="card">
+            <div class="card-title"><i data-lucide="zap"></i> Calculated Lot Size</div>
+            <div class="calc-result" style="margin-bottom:16px;">
+              <div class="result-label">Recommended Lot Size</div>
+              <div class="result-value" id="calc-lotsize">0.00</div>
+              <div class="result-unit">Standard Lots</div>
+            </div>
+            <!-- Breakdown -->
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div style="background:var(--bg-input);border-radius:8px;padding:14px;text-align:center;">
+                <div style="font-size:10px;color:var(--text-muted);letter-spacing:0.1em;text-transform:uppercase;">Risk Amount</div>
+                <div style="font-family:'DM Mono',monospace;font-size:20px;color:var(--red);margin-top:4px;" id="calc-risk-amt">$0</div>
+              </div>
+              <div style="background:var(--bg-input);border-radius:8px;padding:14px;text-align:center;">
+                <div style="font-size:10px;color:var(--text-muted);letter-spacing:0.1em;text-transform:uppercase;">Potential Profit</div>
+                <div style="font-family:'DM Mono',monospace;font-size:20px;color:var(--green);margin-top:4px;" id="calc-profit-amt">$0</div>
+              </div>
+              <div style="background:var(--bg-input);border-radius:8px;padding:14px;text-align:center;">
+                <div style="font-size:10px;color:var(--text-muted);letter-spacing:0.1em;text-transform:uppercase;">R:R Ratio</div>
+                <div style="font-family:'DM Mono',monospace;font-size:20px;color:var(--amber);margin-top:4px;" id="calc-rr">1:0</div>
+              </div>
+              <div style="background:var(--bg-input);border-radius:8px;padding:14px;text-align:center;">
+                <div style="font-size:10px;color:var(--text-muted);letter-spacing:0.1em;text-transform:uppercase;">Pip Value</div>
+                <div style="font-family:'DM Mono',monospace;font-size:20px;color:var(--blue);margin-top:4px;" id="calc-pip-dollar">$0</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Formula note -->
+          <div class="card">
+            <div class="card-title"><i data-lucide="info"></i> Formula</div>
+            <div style="font-family:'DM Mono',monospace;font-size:12px;color:var(--text-muted);line-height:2;">
+              <div style="color:var(--purple);">Lot = (Balance × Risk%) / (SL × PipValue)</div>
+              <div style="margin-top:8px;font-size:11px;">
+                Example: $10,000 × 1% = $100 risk<br>
+                SL: 20 pips × $10 = $200/lot<br>
+                → Lot = $100 / $200 = <span style="color:var(--green);">0.50 lots</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== PAGE: NOTES EDITOR ===== -->
+    <div class="page" id="page-notes">
+      <div class="page-title">Strategy Notes</div>
+      <div class="page-sub">RICH TEXT EDITOR — SAVE YOUR EDGE</div>
+
+      <!-- Toolbar -->
+      <div class="card">
+        <div style="margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <div class="card-title" style="margin-bottom:0;"><i data-lucide="edit-3"></i> Strategy & Business Notes</div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-ghost btn-sm" onclick="clearNote()">Clear</button>
+            <button class="btn btn-purple btn-sm" onclick="saveNote()">
+              <i data-lucide="save" style="width:12px;height:12px;"></i> Save
+            </button>
+          </div>
+        </div>
+
+        <!-- Toolbar Buttons -->
+        <div class="editor-toolbar">
+          <button class="tb-btn" onclick="execCmd('bold')" title="Bold"><b>B</b></button>
+          <button class="tb-btn" onclick="execCmd('italic')" title="Italic"><i>I</i></button>
+          <button class="tb-btn" onclick="execCmd('underline')" title="Underline"><u>U</u></button>
+          <button class="tb-btn" onclick="execCmd('strikeThrough')" title="Strike"><s>S</s></button>
+          <div style="width:1px;background:var(--border);margin:0 4px;"></div>
+          <button class="tb-btn" onclick="execCmd('formatBlock','H1')" title="Heading 1">H1</button>
+          <button class="tb-btn" onclick="execCmd('formatBlock','H2')" title="Heading 2">H2</button>
+          <button class="tb-btn" onclick="execCmd('formatBlock','P')" title="Paragraph">P</button>
+          <div style="width:1px;background:var(--border);margin:0 4px;"></div>
+          <button class="tb-btn" onclick="execCmd('insertUnorderedList')" title="Bullet List">• —</button>
+          <button class="tb-btn" onclick="execCmd('insertOrderedList')" title="Numbered List">1.</button>
+          <button class="tb-btn" onclick="execCmd('formatBlock','BLOCKQUOTE')" title="Quote">"</button>
+          <div style="width:1px;background:var(--border);margin:0 4px;"></div>
+          <button class="tb-btn" onclick="execCmd('justifyLeft')" title="Left">⬅</button>
+          <button class="tb-btn" onclick="execCmd('justifyCenter')" title="Center">↔</button>
+          <button class="tb-btn" onclick="execCmd('justifyRight')" title="Right">➡</button>
+          <div style="width:1px;background:var(--border);margin:0 4px;"></div>
+          <select onchange="execCmd('foreColor',this.value);this.value=''" style="background:var(--bg-input);border:1px solid var(--border);border-radius:5px;color:var(--text-secondary);padding:4px 6px;font-size:11px;cursor:pointer;">
+            <option value="">Color</option>
+            <option value="#8b5cf6">Purple</option>
+            <option value="#3b82f6">Blue</option>
+            <option value="#10b981">Green</option>
+            <option value="#f43f5e">Red</option>
+            <option value="#f59e0b">Amber</option>
+            <option value="#22d3ee">Cyan</option>
+          </select>
+        </div>
+
+        <!-- Editor Content -->
+        <div id="noteEditor" contenteditable="true" spellcheck="true"
+             oninput="autoSaveNote()"
+             placeholder="Start typing your strategy, analysis, or business plan here...">
+        </div>
+        <div style="text-align:right;font-size:10px;color:var(--text-muted);margin-top:6px;" id="note-saved-status">Not saved</div>
+      </div>
+    </div>
+
+    <!-- ===== PAGE: SPREADSHEET ===== -->
+    <div class="page" id="page-spreadsheet">
+      <div class="page-title">Data Spreadsheet</div>
+      <div class="page-sub">INTERACTIVE FINANCIAL DATA GRID</div>
+
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px;">
+          <div class="card-title" style="margin-bottom:0;"><i data-lucide="table"></i> Financial / Inventory Grid</div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-ghost btn-sm" onclick="addSpreadsheetRow()">+ Row</button>
+            <button class="btn btn-ghost btn-sm" onclick="clearSpreadsheet()">Clear</button>
+            <button class="btn btn-purple btn-sm" onclick="saveSpreadsheet()">
+              <i data-lucide="save" style="width:12px;height:12px;"></i> Save
+            </button>
+          </div>
+        </div>
+        <div class="spreadsheet-wrap">
+          <table class="spreadsheet" id="spreadsheet-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Item / Asset</th>
+                <th>Category</th>
+                <th>Qty / Volume</th>
+                <th>Buy Price</th>
+                <th>Current Value</th>
+                <th>P&L / Change</th>
+                <th>Note</th>
+              </tr>
+            </thead>
+            <tbody id="spreadsheet-tbody"></tbody>
+          </table>
+        </div>
+        <!-- Summary row -->
+        <div style="margin-top:12px;display:flex;gap:16px;flex-wrap:wrap;">
+          <div style="font-size:12px;color:var(--text-muted);">
+            Total P&L: <span id="spreadsheet-total-pl" style="font-family:'DM Mono',monospace;color:var(--green);">$0.00</span>
+          </div>
+          <div style="font-size:12px;color:var(--text-muted);">
+            Rows: <span id="spreadsheet-row-count" style="color:var(--text-primary);">0</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== PAGE: ANALYTICS ===== -->
+    <div class="page" id="page-analytics">
+      <div class="page-title">Performance Analytics</div>
+      <div class="page-sub">WIN RATE &amp; TRADE DISTRIBUTION</div>
+
+      <div class="g2" style="margin-bottom:18px;">
+        <!-- Win Rate Donut -->
+        <div class="card">
+          <div class="card-title"><i data-lucide="pie-chart"></i> Win Rate Donut</div>
+          <div class="chart-wrap" style="max-width:240px;margin:0 auto;">
+            <canvas id="winrateChart"></canvas>
+          </div>
+          <div style="display:flex;justify-content:center;gap:20px;margin-top:14px;">
+            <div style="text-align:center;">
+              <div style="font-size:10px;color:var(--green);letter-spacing:0.1em;text-transform:uppercase;">Wins</div>
+              <div style="font-family:'DM Mono',monospace;font-size:22px;color:var(--green);" id="analytics-wins">0</div>
+            </div>
+            <div style="text-align:center;">
+              <div style="font-size:10px;color:var(--red);letter-spacing:0.1em;text-transform:uppercase;">Losses</div>
+              <div style="font-family:'DM Mono',monospace;font-size:22px;color:var(--red);" id="analytics-losses">0</div>
+            </div>
+            <div style="text-align:center;">
+              <div style="font-size:10px;color:var(--text-muted);letter-spacing:0.1em;text-transform:uppercase;">Win Rate</div>
+              <div style="font-family:'DM Mono',monospace;font-size:22px;color:var(--purple);" id="analytics-wr">—</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stats Panel -->
+        <div class="card">
+          <div class="card-title"><i data-lucide="activity"></i> Trade Statistics</div>
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding-bottom:10px;">
+              <span style="color:var(--text-muted);font-size:12px;">Total Trades</span>
+              <span style="font-family:'DM Mono',monospace;color:var(--text-primary);" id="stat-total">0</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding-bottom:10px;">
+              <span style="color:var(--text-muted);font-size:12px;">Avg Win ($)</span>
+              <span style="font-family:'DM Mono',monospace;color:var(--green);" id="stat-avg-win">$0</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding-bottom:10px;">
+              <span style="color:var(--text-muted);font-size:12px;">Avg Loss ($)</span>
+              <span style="font-family:'DM Mono',monospace;color:var(--red);" id="stat-avg-loss">$0</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding-bottom:10px;">
+              <span style="color:var(--text-muted);font-size:12px;">Profit Factor</span>
+              <span style="font-family:'DM Mono',monospace;color:var(--amber);" id="stat-pf">—</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding-bottom:10px;">
+              <span style="color:var(--text-muted);font-size:12px;">Best Trade</span>
+              <span style="font-family:'DM Mono',monospace;color:var(--green);" id="stat-best">$0</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;">
+              <span style="color:var(--text-muted);font-size:12px;">Worst Trade</span>
+              <span style="font-family:'DM Mono',monospace;color:var(--red);" id="stat-worst">$0</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pair distribution bar -->
+      <div class="card">
+        <div class="card-title"><i data-lucide="bar-chart"></i> Pairs Traded</div>
+        <div class="chart-wrap" style="height:200px">
+          <canvas id="pairsChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== PAGE: DISCIPLINE TRACKER ===== -->
+    <div class="page" id="page-discipline">
+      <div class="page-title">Discipline Tracker</div>
+      <div class="page-sub">DAILY TASK COMPLETION HISTORY</div>
+
+      <div class="card" style="margin-bottom:18px;">
+        <div class="card-title"><i data-lucide="target"></i> Daily Completion Rate (7 Days)</div>
+        <div class="chart-wrap" style="height:280px">
+          <canvas id="disciplineChart"></canvas>
+        </div>
+      </div>
+
+      <div class="g3">
+        <div class="card" style="text-align:center;">
+          <div class="stat-label" style="font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-muted);">Today's Rate</div>
+          <div style="font-family:'DM Mono',monospace;font-size:36px;color:var(--purple);margin-top:6px;" id="disc-today">0%</div>
+        </div>
+        <div class="card" style="text-align:center;">
+          <div class="stat-label" style="font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-muted);">7-Day Average</div>
+          <div style="font-family:'DM Mono',monospace;font-size:36px;color:var(--blue);margin-top:6px;" id="disc-avg">0%</div>
+        </div>
+        <div class="card" style="text-align:center;">
+          <div class="stat-label" style="font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-muted);">Best Day</div>
+          <div style="font-family:'DM Mono',monospace;font-size:36px;color:var(--green);margin-top:6px;" id="disc-best">0%</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== PAGE: P&L GROWTH CURVE ===== -->
+    <div class="page" id="page-growth">
+      <div class="page-title">P&L Growth Curve</div>
+      <div class="page-sub">CAPITAL GROWTH TRACKING FROM JOURNAL</div>
+
+      <div class="card" style="margin-bottom:18px;">
+        <div class="card-title"><i data-lucide="trending-up"></i> Cumulative P&L Over Time</div>
+        <div class="chart-wrap" style="height:320px">
+          <canvas id="growthChart"></canvas>
+        </div>
+      </div>
+
+      <div class="g3">
+        <div class="stat-chip green">
+          <div class="stat-label">Peak P&L</div>
+          <div class="stat-value" id="growth-peak">$0</div>
+        </div>
+        <div class="stat-chip purple">
+          <div class="stat-label">Current P&L</div>
+          <div class="stat-value" id="growth-current">$0</div>
+        </div>
+        <div class="stat-chip amber">
+          <div class="stat-label">Max Drawdown</div>
+          <div class="stat-value" id="growth-dd">$0</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== PAGE: WATCHLIST ===== -->
+    <div class="page" id="page-watchlist">
+      <div class="page-title">Watchlist</div>
+      <div class="page-sub">ASSETS & CLIENT TARGETS UNDER SURVEILLANCE</div>
+
+      <!-- Add Form -->
+      <div class="card" style="margin-bottom:18px;">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <input type="text" class="inp" id="w-symbol" placeholder="Symbol (e.g. XAUUSD)" style="width:140px;" />
+          <input type="text" class="inp" id="w-price" placeholder="Current Price" style="width:130px;" />
+          <input type="text" class="inp" id="w-type" placeholder="Type (Forex/Crypto/Stock)" style="width:160px;" />
+          <input type="text" class="inp" id="w-note" placeholder="Note / Reason to watch" style="flex:1;min-width:180px;" />
+          <button class="btn btn-blue" onclick="addWatchItem()">
+            <i data-lucide="plus" style="width:14px;height:14px;"></i> Add
+          </button>
+        </div>
+      </div>
+
+      <!-- Watchlist -->
+      <div class="card">
+        <div class="card-title">
+          <i data-lucide="eye"></i> Monitored Assets
+          <span class="tag-pill tag-blue" style="margin-left:auto;" id="watch-count">0</span>
+        </div>
+        <div id="watchlist-container">
+          <div id="watch-empty" style="color:var(--text-muted);font-size:12px;text-align:center;padding:24px;">
+            Your watchlist is empty. Add assets to monitor.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== PAGE: FOCUS TIMER ===== -->
+    <div class="page" id="page-timer">
+      <div class="page-title">Focus Timer</div>
+      <div class="page-sub">POMODORO ENGINE — PROTECT YOUR FOCUS</div>
+
+      <div class="g21">
+        <div class="card" style="text-align:center;">
+          <!-- Mode Selector -->
+          <div style="display:flex;justify-content:center;gap:8px;margin-bottom:24px;flex-wrap:wrap;">
+            <button class="timer-mode-btn active" onclick="setTimerMode('focus',25)" id="mode-focus">🧠 Focus (25m)</button>
+            <button class="timer-mode-btn" onclick="setTimerMode('short',5)" id="mode-short">☕ Short Break (5m)</button>
+            <button class="timer-mode-btn" onclick="setTimerMode('long',15)" id="mode-long">🌿 Long Break (15m)</button>
+          </div>
+
+          <!-- Timer Circle -->
+          <div class="timer-circle-wrap" style="margin-bottom:24px;">
+            <svg class="timer-svg" width="220" height="220" viewBox="0 0 220 220">
+              <circle class="timer-ring-bg" cx="110" cy="110" r="96" />
+              <circle class="timer-ring-progress" cx="110" cy="110" r="96"
+                id="timer-ring"
+                stroke="url(#timerGrad)"
+                stroke-dasharray="603.19"
+                stroke-dashoffset="0" />
+              <defs>
+                <linearGradient id="timerGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#8b5cf6"/>
+                  <stop offset="100%" stop-color="#3b82f6"/>
+                </linearGradient>
+              </defs>
+            </svg>
+            <div class="timer-text-wrap">
+              <div class="timer-display" id="timer-display">25:00</div>
+              <div class="timer-label" id="timer-label">FOCUS SESSION</div>
+              <div style="margin-top:8px;font-size:11px;color:var(--text-muted);">Session <span id="timer-session-count">1</span></div>
+            </div>
+          </div>
+
+          <!-- Controls -->
+          <div style="display:flex;justify-content:center;gap:10px;">
+            <button class="btn btn-ghost" onclick="resetTimer()">
+              <i data-lucide="rotate-ccw" style="width:14px;height:14px;"></i> Reset
+            </button>
+            <button class="btn btn-purple" id="timer-toggle-btn" onclick="toggleTimer()" style="min-width:100px;">
+              <i data-lucide="play" style="width:14px;height:14px;"></i> Start
+            </button>
+            <button class="btn btn-ghost" onclick="skipTimer()">
+              <i data-lucide="skip-forward" style="width:14px;height:14px;"></i> Skip
+            </button>
+          </div>
+
+          <!-- Task label -->
+          <div style="margin-top:16px;">
+            <input type="text" class="inp" id="timer-task" placeholder="What are you working on? (optional)" style="text-align:center;max-width:360px;" />
+          </div>
+        </div>
+
+        <!-- Session Log -->
+        <div class="card">
+          <div class="card-title"><i data-lucide="list"></i> Session Log</div>
+          <div class="session-log" id="session-log" style="max-height:360px;overflow-y:auto;">
+            <span style="color:var(--text-muted);">No sessions completed yet.</span>
+          </div>
+          <hr class="divider" />
+          <div style="display:flex;gap:16px;flex-wrap:wrap;">
+            <div>
+              <div style="font-size:10px;color:var(--text-muted);letter-spacing:0.1em;text-transform:uppercase;">Focus Sessions</div>
+              <div style="font-family:'DM Mono',monospace;font-size:20px;color:var(--purple);" id="timer-focus-count">0</div>
+            </div>
+            <div>
+              <div style="font-size:10px;color:var(--text-muted);letter-spacing:0.1em;text-transform:uppercase;">Total Focus Time</div>
+              <div style="font-family:'DM Mono',monospace;font-size:20px;color:var(--blue);" id="timer-total-time">0m</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main><!-- end #main -->
+</div><!-- end #app -->
+
+<!-- Toast Notification -->
+<div id="toast">✓ Saved successfully</div>
+
+<!-- ==================== JAVASCRIPT ==================== -->
+<script>
+'use strict';
+
+// ============================================================
+// SECTION: HTML ESCAPE UTILITY (declared first — used everywhere)
+// ============================================================
+
+function escHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+// ============================================================
+// SECTION: UTILITY FUNCTIONS
+// ============================================================
+
+/** Show toast notification */
+function showToast(msg, dur = 2000) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), dur);
+}
+
+/** Format currency */
+function fmt(n) {
+  const v = parseFloat(n) || 0;
+  return (v >= 0 ? '+$' : '-$') + Math.abs(v).toFixed(2);
+}
+
+/** Get today's date string YYYY-MM-DD */
+function todayStr() {
+  return new Date().toISOString().split('T')[0];
+}
+
+/** LocalStorage helpers */
+const LS = {
+  get: (k, def = null) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch { return def; } },
+  set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+
+
+// ============================================================
+// SECTION: SIDEBAR NAVIGATION
+// ============================================================
+
+const navItems = document.querySelectorAll('.nav-item');
+const pages    = document.querySelectorAll('.page');
+
+// Track which chart pages have been visited (for lazy initialization)
+const chartInited = { analytics: false, growth: false, discipline: false };
+
+navItems.forEach(item => {
+  item.addEventListener('click', () => {
+    const target = item.dataset.page;
+    navItems.forEach(n => n.classList.remove('active'));
+    pages.forEach(p => p.classList.remove('active'));
+    item.classList.add('active');
+    document.getElementById('page-' + target).classList.add('active');
+
+    // Refresh charts when navigating — only after page is visible
+    if (target === 'analytics') {
+      updateAnalyticsCharts();
+      chartInited.analytics = true;
+    }
+    if (target === 'growth') {
+      updateGrowthChart();
+      chartInited.growth = true;
+    }
+    if (target === 'discipline') {
+      updateDisciplineChart();
+      chartInited.discipline = true;
+    }
+    if (target === 'dashboard') updateDashboard();
+  });
+});
+
+
+// ============================================================
+// SECTION: LIVE CLOCK
+// ============================================================
+
+function updateClock() {
+  const now  = new Date();
+  const pad  = n => String(n).padStart(2, '0');
+  document.getElementById('clock').textContent =
+    `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  document.getElementById('clockDate').textContent =
+    `${days[now.getDay()]}, ${months[now.getMonth()]} ${now.getDate()}`;
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+
+// ============================================================
+// SECTION: TASK MANAGER
+// ============================================================
+
+let tasks = LS.get('apex_tasks', []);
+
+function addTask() {
+  const input = document.getElementById('taskInput');
+  const cat   = document.getElementById('taskCategory').value;
+  const text  = input.value.trim();
+  if (!text) { showToast('⚠️ Please enter a task'); return; }
+
+  tasks.push({ id: Date.now(), text, cat, done: false, date: todayStr() });
+  input.value = '';
+  saveTasks();
+  renderTasks();
+}
+
+function toggleTask(id) {
+  tasks = tasks.map(t => t.id === id ? {...t, done: !t.done} : t);
+  saveTasks();
+  renderTasks();
+}
+
+function deleteTask(id) {
+  tasks = tasks.filter(t => t.id !== id);
+  saveTasks();
+  renderTasks();
+}
+
+function saveTasks() {
+  LS.set('apex_tasks', tasks);
+  updateDashboard();
+  if (chartInited.discipline) updateDisciplineChart();
+}
+
+function renderTasks() {
+  const pList = document.getElementById('priority-tasks-list');
+  const sList = document.getElementById('support-tasks-list');
+  const pEmpty = document.getElementById('priority-empty');
+  const sEmpty = document.getElementById('support-empty');
+
+  const priority = tasks.filter(t => t.cat === 'priority');
+  const support  = tasks.filter(t => t.cat === 'support');
+
+  document.getElementById('priority-count').textContent = priority.length;
+  document.getElementById('support-count').textContent  = support.length;
+
+  pEmpty.style.display = priority.length ? 'none' : 'block';
+  sEmpty.style.display = support.length  ? 'none' : 'block';
+
+  pList.innerHTML = priority.map(t => taskHTML(t, 'priority')).join('');
+  sList.innerHTML = support.map(t => taskHTML(t, 'support')).join('');
+
+  // Progress
+  const todayTasks = tasks.filter(t => t.date === todayStr());
+  const done = todayTasks.filter(t => t.done).length;
+  const total = todayTasks.length;
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  document.getElementById('task-progress-bar').style.width = pct + '%';
+  document.getElementById('task-progress-pct').textContent = pct + '%';
+
+  // Bind events after render
+  document.querySelectorAll('.task-check').forEach(el => {
+    el.addEventListener('click', () => toggleTask(+el.dataset.id));
+  });
+  document.querySelectorAll('.task-del').forEach(el => {
+    el.addEventListener('click', () => deleteTask(+el.dataset.id));
+  });
+}
+
+function taskHTML(t, cat) {
+  const badgeCls = cat === 'priority' ? 'badge-priority' : 'badge-support';
+  const badgeTxt = cat === 'priority' ? 'Priority' : 'Support';
+  return `
+    <div class="task-item ${t.done ? 'done' : ''}">
+      <div class="task-check ${t.done ? 'checked' : ''}" data-id="${t.id}">
+        ${t.done ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>' : ''}
+      </div>
+      <span class="task-text">${escHtml(t.text)}</span>
+      <span class="priority-badge ${badgeCls}">${badgeTxt}</span>
+      <button class="btn btn-danger btn-sm task-del" data-id="${t.id}" style="padding:4px 6px;">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>`;
+}
+
+// Handle Enter key for task input
+document.getElementById('taskInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') addTask();
+});
+
+renderTasks();
+
+
+// ============================================================
+// SECTION: TRADING JOURNAL
+// ============================================================
+
+let journal = LS.get('apex_journal', []);
+
+// Set today's date as default
+document.getElementById('j-date').value = todayStr();
+
+function addJournalEntry() {
+  const date  = document.getElementById('j-date').value;
+  const pair  = document.getElementById('j-pair').value.trim().toUpperCase();
+  const setup = document.getElementById('j-setup').value.trim();
+  const res   = document.getElementById('j-result').value;
+  const pl    = parseFloat(document.getElementById('j-pl').value) || 0;
+  const note  = document.getElementById('j-note').value.trim();
+
+  if (!pair || !date) { showToast('⚠️ Date and Pair are required'); return; }
+
+  journal.push({ id: Date.now(), date, pair, setup, result: res, pl, note });
+  LS.set('apex_journal', journal);
+
+  // Clear inputs
+  document.getElementById('j-pair').value  = '';
+  document.getElementById('j-setup').value = '';
+  document.getElementById('j-pl').value    = '';
+  document.getElementById('j-note').value  = '';
+
+  renderJournal();
+  updateDashboard();
+  // Refresh secondary charts if already visited (data may have changed)
+  if (chartInited.analytics)  updateAnalyticsCharts();
+  if (chartInited.growth)     updateGrowthChart();
+  if (chartInited.discipline) updateDisciplineChart();
+  showToast('✅ Trade logged!');
+}
+
+function deleteJournalEntry(id) {
+  journal = journal.filter(e => e.id !== id);
+  LS.set('apex_journal', journal);
+  renderJournal();
+  updateDashboard();
+  if (chartInited.analytics)  updateAnalyticsCharts();
+  if (chartInited.growth)     updateGrowthChart();
+}
+
+function clearJournal() {
+  if (!confirm('Clear all journal entries?')) return;
+  journal = [];
+  LS.set('apex_journal', journal);
+  renderJournal();
+  updateDashboard();
+  if (chartInited.analytics)  updateAnalyticsCharts();
+  if (chartInited.growth)     updateGrowthChart();
+}
+
+function renderJournal() {
+  const tbody = document.getElementById('journal-tbody');
+  if (!journal.length) {
+    tbody.innerHTML = '<tr><td colspan="7" style="color:var(--text-muted);text-align:center;padding:24px;">No trades logged yet. Start journaling!</td></tr>';
+    return;
+  }
+  tbody.innerHTML = [...journal].reverse().map(e => `
+    <tr>
+      <td>${e.date}</td>
+      <td style="font-weight:600;color:var(--text-primary);">${escHtml(e.pair)}</td>
+      <td>${escHtml(e.setup)}</td>
+      <td class="${e.result === 'W' ? 'result-w' : 'result-l'}">${e.result === 'W' ? 'WIN ✅' : 'LOSS ❌'}</td>
+      <td class="${e.pl >= 0 ? 'pl-pos' : 'pl-neg'}">${fmt(e.pl)}</td>
+      <td style="max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escHtml(e.note)}">${escHtml(e.note)}</td>
+      <td>
+        <button class="btn btn-danger btn-sm" onclick="deleteJournalEntry(${e.id})" style="padding:3px 7px;">✕</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+renderJournal();
+
+
+// ============================================================
+// SECTION: LOT & RISK CALCULATOR (Real-time)
+// ============================================================
+
+function calculateLot() {
+  const balance  = parseFloat(document.getElementById('calc-balance').value) || 0;
+  const riskPct  = parseFloat(document.getElementById('calc-risk').value)    || 0;
+  const slPips   = parseFloat(document.getElementById('calc-sl').value)      || 1;
+  const tpPips   = parseFloat(document.getElementById('calc-tp').value)      || 0;
+  const pipValue = parseFloat(document.getElementById('calc-pipval').value)  || 10;
+
+  const riskAmt  = balance * (riskPct / 100);
+  const pipDollar = (riskAmt / slPips);
+  const lotSize  = pipDollar / pipValue;
+  const profitAmt = lotSize * pipValue * tpPips;
+  const rrRatio  = slPips > 0 ? (tpPips / slPips).toFixed(2) : '0';
+
+  document.getElementById('calc-lotsize').textContent   = lotSize.toFixed(2);
+  document.getElementById('calc-risk-amt').textContent  = '$' + riskAmt.toFixed(2);
+  document.getElementById('calc-profit-amt').textContent= '$' + profitAmt.toFixed(2);
+  document.getElementById('calc-rr').textContent        = '1:' + rrRatio;
+  document.getElementById('calc-pip-dollar').textContent= '$' + pipDollar.toFixed(2);
+}
+
+calculateLot(); // run on load
+
+
+// ============================================================
+// SECTION: RICH TEXT NOTE EDITOR
+// ============================================================
+
+const noteEditor = document.getElementById('noteEditor');
+let noteAutoSaveTimer;
+
+// Load saved note
+const savedNote = LS.get('apex_note', '');
+if (savedNote) {
+  noteEditor.innerHTML = savedNote;
+  document.getElementById('note-saved-status').textContent = 'Loaded from storage';
+}
+
+function execCmd(cmd, val = null) {
+  document.execCommand(cmd, false, val);
+  noteEditor.focus();
+}
+
+function saveNote() {
+  LS.set('apex_note', noteEditor.innerHTML);
+  document.getElementById('note-saved-status').textContent = 'Saved at ' + new Date().toLocaleTimeString();
+  showToast('📝 Note saved!');
+}
+
+function clearNote() {
+  if (!confirm('Clear all notes?')) return;
+  noteEditor.innerHTML = '';
+  LS.set('apex_note', '');
+  document.getElementById('note-saved-status').textContent = 'Cleared';
+}
+
+function autoSaveNote() {
+  clearTimeout(noteAutoSaveTimer);
+  document.getElementById('note-saved-status').textContent = 'Unsaved changes...';
+  noteAutoSaveTimer = setTimeout(() => {
+    LS.set('apex_note', noteEditor.innerHTML);
+    document.getElementById('note-saved-status').textContent = 'Auto-saved';
+  }, 2000);
+}
+
+
+// ============================================================
+// SECTION: DATA GRID SPREADSHEET
+// ============================================================
+
+const SHEET_ROWS = 15;
+const SHEET_COLS = ['Item / Asset', 'Category', 'Qty / Volume', 'Buy Price', 'Current Value', 'P&L / Change', 'Note'];
+let sheetData = LS.get('apex_sheet', null);
+
+function initSpreadsheet() {
+  const tbody = document.getElementById('spreadsheet-tbody');
+  tbody.innerHTML = '';
+
+  if (!sheetData) {
+    sheetData = Array.from({length: SHEET_ROWS}, (_, r) =>
+      Array.from({length: SHEET_COLS.length}, () => '')
+    );
+  }
+
+  sheetData.forEach((row, r) => {
+    const tr = document.createElement('tr');
+    // Row number
+    const rowNum = document.createElement('td');
+    const rowInp = document.createElement('input');
+    rowInp.value = r + 1;
+    rowInp.readOnly = true;
+    rowNum.appendChild(rowInp);
+    tr.appendChild(rowNum);
+
+    row.forEach((cell, c) => {
+      const td = document.createElement('td');
+      const inp = document.createElement('input');
+      inp.value = cell;
+      inp.placeholder = SHEET_COLS[c];
+      inp.addEventListener('input', () => {
+        sheetData[r][c] = inp.value;
+        updateSpreadsheetSummary();
+      });
+      td.appendChild(inp);
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+  updateSpreadsheetSummary();
+}
+
+function addSpreadsheetRow() {
+  sheetData.push(Array.from({length: SHEET_COLS.length}, () => ''));
+  initSpreadsheet();
+}
+
+function saveSpreadsheet() {
+  LS.set('apex_sheet', sheetData);
+  showToast('📊 Spreadsheet saved!');
+}
+
+function clearSpreadsheet() {
+  if (!confirm('Clear all spreadsheet data?')) return;
+  sheetData = Array.from({length: SHEET_ROWS}, () => Array.from({length: SHEET_COLS.length}, () => ''));
+  initSpreadsheet();
+  LS.set('apex_sheet', sheetData);
+}
+
+function updateSpreadsheetSummary() {
+  let total = 0;
+  let count = 0;
+  sheetData.forEach(row => {
+    const pl = parseFloat(row[5]) || 0;
+    const item = row[0];
+    if (item) { total += pl; count++; }
+  });
+  const el = document.getElementById('spreadsheet-total-pl');
+  el.textContent = (total >= 0 ? '+$' : '-$') + Math.abs(total).toFixed(2);
+  el.style.color = total >= 0 ? 'var(--green)' : 'var(--red)';
+  document.getElementById('spreadsheet-row-count').textContent = count;
+}
+
+initSpreadsheet();
+
+
+// ============================================================
+// SECTION: WATCHLIST MANAGER
+// ============================================================
+
+let watchlist = LS.get('apex_watchlist', []);
+
+function addWatchItem() {
+  const symbol = document.getElementById('w-symbol').value.trim().toUpperCase();
+  const price  = document.getElementById('w-price').value.trim();
+  const type   = document.getElementById('w-type').value.trim();
+  const note   = document.getElementById('w-note').value.trim();
+
+  if (!symbol) { showToast('⚠️ Symbol is required'); return; }
+
+  watchlist.push({ id: Date.now(), symbol, price, type, note, addedAt: todayStr() });
+  LS.set('apex_watchlist', watchlist);
+
+  document.getElementById('w-symbol').value = '';
+  document.getElementById('w-price').value  = '';
+  document.getElementById('w-type').value   = '';
+  document.getElementById('w-note').value   = '';
+
+  renderWatchlist();
+  updateDashboard();
+  showToast('👁️ Added to watchlist!');
+}
+
+function removeWatchItem(id) {
+  watchlist = watchlist.filter(w => w.id !== id);
+  LS.set('apex_watchlist', watchlist);
+  renderWatchlist();
+  updateDashboard();
+}
+
+function renderWatchlist() {
+  const container = document.getElementById('watchlist-container');
+  const empty     = document.getElementById('watch-empty');
+  document.getElementById('watch-count').textContent = watchlist.length;
+
+  if (!watchlist.length) {
+    container.innerHTML = '';
+    container.appendChild(empty || document.createElement('div'));
+    empty && (empty.style.display = 'block');
+    return;
+  }
+
+  container.innerHTML = watchlist.map(w => `
+    <div class="watch-item">
+      <div class="watch-symbol">${escHtml(w.symbol)}</div>
+      <div class="watch-meta">
+        ${w.type ? `<span class="tag-pill tag-blue" style="margin-right:6px;">${escHtml(w.type)}</span>` : ''}
+        ${escHtml(w.note)}
+      </div>
+      <div class="watch-price">${w.price ? escHtml(w.price) : '—'}</div>
+      <div style="font-size:10px;color:var(--text-muted);">${w.addedAt}</div>
+      <button class="btn btn-danger btn-sm" onclick="removeWatchItem(${w.id})" style="padding:4px 7px;">✕</button>
+    </div>
+  `).join('');
+}
+
+renderWatchlist();
+
+
+// ============================================================
+// SECTION: CHARTS — PERFORMANCE ANALYTICS
+// ============================================================
+
+let winrateChart = null;
+let pairsChart   = null;
+
+function updateAnalyticsCharts() {
+  const wins   = journal.filter(e => e.result === 'W');
+  const losses = journal.filter(e => e.result === 'L');
+  const total  = journal.length;
+  const wr     = total ? ((wins.length / total) * 100).toFixed(1) : 0;
+
+  document.getElementById('analytics-wins').textContent   = wins.length;
+  document.getElementById('analytics-losses').textContent = losses.length;
+  document.getElementById('analytics-wr').textContent     = total ? wr + '%' : '—';
+  document.getElementById('stat-total').textContent       = total;
+
+  const winPLs  = wins.map(e => e.pl);
+  const lossPLs = losses.map(e => e.pl);
+  const avgWin  = winPLs.length ? (winPLs.reduce((a,b) => a+b, 0) / winPLs.length).toFixed(2) : 0;
+  const avgLoss = lossPLs.length ? Math.abs(lossPLs.reduce((a,b) => a+b, 0) / lossPLs.length).toFixed(2) : 0;
+  const grossWin  = winPLs.reduce((a,b) => a+b, 0);
+  const grossLoss = Math.abs(lossPLs.reduce((a,b) => a+b, 0));
+  const pf = grossLoss ? (grossWin / grossLoss).toFixed(2) : '∞';
+  const best  = journal.length ? Math.max(...journal.map(e => e.pl)).toFixed(2) : 0;
+  const worst = journal.length ? Math.min(...journal.map(e => e.pl)).toFixed(2) : 0;
+
+  document.getElementById('stat-avg-win').textContent  = '$' + avgWin;
+  document.getElementById('stat-avg-loss').textContent = '$' + avgLoss;
+  document.getElementById('stat-pf').textContent       = pf;
+  document.getElementById('stat-best').textContent     = '+$' + best;
+  document.getElementById('stat-worst').textContent    = '-$' + Math.abs(worst);
+
+  // Donut chart
+  const donutCtx = document.getElementById('winrateChart').getContext('2d');
+  if (winrateChart) winrateChart.destroy();
+  winrateChart = new Chart(donutCtx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Wins', 'Losses'],
+      datasets: [{
+        data: [wins.length || 0.001, losses.length || 0.001],
+        backgroundColor: ['rgba(16,185,129,0.8)', 'rgba(244,63,94,0.8)'],
+        borderColor: ['#10b981', '#f43f5e'],
+        borderWidth: 2,
+        hoverOffset: 6
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${ctx.raw} (${total ? ((ctx.raw/total)*100).toFixed(1) : 0}%)` } }
+      },
+      cutout: '72%'
+    }
+  });
+
+  // Pairs bar chart
+  const pairCounts = {};
+  journal.forEach(e => { pairCounts[e.pair] = (pairCounts[e.pair] || 0) + 1; });
+  const pairs  = Object.keys(pairCounts);
+  const counts = Object.values(pairCounts);
+
+  const pairsCtx = document.getElementById('pairsChart').getContext('2d');
+  if (pairsChart) pairsChart.destroy();
+  pairsChart = new Chart(pairsCtx, {
+    type: 'bar',
+    data: {
+      labels: pairs.length ? pairs : ['No Data'],
+      datasets: [{
+        label: 'Trades',
+        data: counts.length ? counts : [0],
+        backgroundColor: 'rgba(139,92,246,0.6)',
+        borderColor: '#8b5cf6',
+        borderWidth: 1,
+        borderRadius: 5,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#8899bb', font: { size: 11, family: 'DM Mono' } } },
+        y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#8899bb', stepSize: 1, font: { size: 11 } }, beginAtZero: true }
+      }
+    }
+  });
+}
+
+
+// ============================================================
+// SECTION: DISCIPLINE TRACKER (Bar Chart)
+// ============================================================
+
+let disciplineChart = null;
+
+function updateDisciplineChart() {
+  // Generate last 7 days
+  const days = [];
+  const rates = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const ds = d.toISOString().split('T')[0];
+    const dayLabel = d.toLocaleDateString('en', { weekday: 'short' });
+    days.push(dayLabel);
+    const dayTasks = tasks.filter(t => t.date === ds);
+    const done = dayTasks.filter(t => t.done).length;
+    const rate = dayTasks.length ? Math.round((done / dayTasks.length) * 100) : 0;
+    rates.push(rate);
+  }
+
+  document.getElementById('disc-today').textContent = rates[rates.length - 1] + '%';
+  const avg = rates.length ? Math.round(rates.reduce((a,b) => a+b, 0) / rates.length) : 0;
+  document.getElementById('disc-avg').textContent   = avg + '%';
+  document.getElementById('disc-best').textContent  = Math.max(...rates) + '%';
+
+  const ctx = document.getElementById('disciplineChart').getContext('2d');
+  if (disciplineChart) disciplineChart.destroy();
+  disciplineChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: days,
+      datasets: [{
+        label: 'Completion Rate (%)',
+        data: rates,
+        backgroundColor: rates.map(r =>
+          r >= 80 ? 'rgba(16,185,129,0.6)' :
+          r >= 50 ? 'rgba(245,158,11,0.6)' :
+                    'rgba(244,63,94,0.6)'
+        ),
+        borderColor: rates.map(r =>
+          r >= 80 ? '#10b981' : r >= 50 ? '#f59e0b' : '#f43f5e'
+        ),
+        borderWidth: 1,
+        borderRadius: 6,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => ` ${ctx.raw}% complete` } }
+      },
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#8899bb', font: { size: 12, family: 'Rajdhani', weight: 600 } } },
+        y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#8899bb', callback: v => v + '%' }, min: 0, max: 100 }
+      }
+    }
+  });
+}
+
+// NOTE: disciplineChart is rendered only when user navigates to the page
+
+
+// ============================================================
+// SECTION: P&L GROWTH CURVE (Line Chart)
+// ============================================================
+
+let growthChart = null;
+
+function updateGrowthChart() {
+  const sorted = [...journal].sort((a, b) => a.date.localeCompare(b.date));
+  let cumulative = 0;
+  const labels = [];
+  const data   = [];
+  sorted.forEach(e => {
+    cumulative += e.pl;
+    labels.push(e.date + ' ' + e.pair);
+    data.push(+cumulative.toFixed(2));
+  });
+
+  const peak   = data.length ? Math.max(...data) : 0;
+  const cur    = data.length ? data[data.length - 1] : 0;
+  let maxDD    = 0;
+  let peak2    = data[0] || 0;
+  data.forEach(v => { if (v > peak2) peak2 = v; maxDD = Math.max(maxDD, peak2 - v); });
+
+  document.getElementById('growth-peak').textContent    = '+$' + peak.toFixed(2);
+  document.getElementById('growth-current').textContent = fmt(cur);
+  document.getElementById('growth-dd').textContent      = '-$' + maxDD.toFixed(2);
+
+  const ctx = document.getElementById('growthChart').getContext('2d');
+  if (growthChart) growthChart.destroy();
+  growthChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: labels.length ? labels : ['No Data'],
+      datasets: [{
+        label: 'Cumulative P&L ($)',
+        data: data.length ? data : [0],
+        borderColor: '#8b5cf6',
+        backgroundColor: 'rgba(139,92,246,0.08)',
+        fill: true,
+        tension: 0.4,
+        pointRadius: 4,
+        pointHoverRadius: 7,
+        pointBackgroundColor: data.map(v => v >= 0 ? '#10b981' : '#f43f5e'),
+        borderWidth: 2,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#8899bb', maxRotation: 45, font: { size: 10 }, maxTicksLimit: 12 } },
+        y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#8899bb', callback: v => '$' + v }, beginAtZero: false }
+      }
+    }
+  });
+}
+
+
+// ============================================================
+// SECTION: DASHBOARD (Overview)
+// ============================================================
+
+let dashDonut = null;
+let dashLine  = null;
+
+function updateDashboard() {
+  const wins   = journal.filter(e => e.result === 'W').length;
+  const total  = journal.length;
+  const wr     = total ? ((wins / total) * 100).toFixed(1) + '%' : '0%';
+  const netPL  = journal.reduce((a, e) => a + e.pl, 0);
+  const todayTasks = tasks.filter(t => t.date === todayStr());
+  const done   = todayTasks.filter(t => t.done).length;
+
+  document.getElementById('dash-total-trades').textContent = total;
+  document.getElementById('dash-winrate').textContent      = wr;
+  document.getElementById('dash-pnl').textContent = (netPL >= 0 ? '+$' : '-$') + Math.abs(netPL).toFixed(0);
+  document.getElementById('dash-pnl').style.color  = netPL >= 0 ? 'var(--green)' : 'var(--red)';
+  document.getElementById('dash-tasks').textContent = `${done}/${todayTasks.length}`;
+
+  // Recent trades
+  const recentBody = document.getElementById('dash-recent-body');
+  const recent = [...journal].reverse().slice(0, 5);
+  recentBody.innerHTML = recent.length ? recent.map(e => `
+    <tr>
+      <td style="font-weight:600;color:var(--text-primary);">${escHtml(e.pair)}</td>
+      <td>${escHtml(e.setup)}</td>
+      <td class="${e.result === 'W' ? 'result-w' : 'result-l'}">${e.result === 'W' ? 'WIN' : 'LOSS'}</td>
+      <td class="${e.pl >= 0 ? 'pl-pos' : 'pl-neg'}">${fmt(e.pl)}</td>
+    </tr>`) .join('') :
+    '<tr><td colspan="4" style="color:var(--text-muted);text-align:center;padding:16px">No trades yet</td></tr>';
+
+  // Watchlist preview
+  const wlDiv = document.getElementById('dash-watchlist-preview');
+  wlDiv.innerHTML = watchlist.length
+    ? watchlist.slice(0, 5).map(w => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);">
+          <span style="font-family:'Rajdhani',sans-serif;font-weight:700;color:var(--text-primary);">${escHtml(w.symbol)}</span>
+          <span style="font-family:'DM Mono',monospace;font-size:12px;color:var(--cyan);">${w.price || '—'}</span>
+        </div>`).join('')
+    : '<div style="color:var(--text-muted);font-size:12px;text-align:center;padding:20px;">Nothing on watchlist yet</div>';
+
+  // Dashboard donut
+  const donutCtx = document.getElementById('dashDonut').getContext('2d');
+  if (dashDonut) dashDonut.destroy();
+  dashDonut = new Chart(donutCtx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Wins', 'Losses'],
+      datasets: [{
+        data: [wins || 0.001, (total - wins) || 0.001],
+        backgroundColor: ['rgba(16,185,129,0.75)', 'rgba(244,63,94,0.75)'],
+        borderColor: ['#10b981','#f43f5e'], borderWidth: 2, hoverOffset: 4
+      }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, cutout: '68%' }
+  });
+
+  // Dashboard line
+  const sorted = [...journal].sort((a,b) => a.date.localeCompare(b.date));
+  let cum = 0;
+  const lineLabels = [], lineData = [];
+  sorted.forEach(e => { cum += e.pl; lineLabels.push(e.pair); lineData.push(+cum.toFixed(2)); });
+
+  const lineCtx = document.getElementById('dashLine').getContext('2d');
+  if (dashLine) dashLine.destroy();
+  dashLine = new Chart(lineCtx, {
+    type: 'line',
+    data: {
+      labels: lineLabels.length ? lineLabels : ['—'],
+      datasets: [{
+        data: lineData.length ? lineData : [0],
+        borderColor: '#8b5cf6',
+        backgroundColor: 'rgba(139,92,246,0.06)',
+        fill: true, tension: 0.4,
+        pointRadius: 3, borderWidth: 2,
+        pointBackgroundColor: lineData.map(v => v >= 0 ? '#10b981' : '#f43f5e')
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,0.03)' }, ticks: { color: '#8899bb', font: { size: 10 }, maxTicksLimit: 8 } },
+        y: { grid: { color: 'rgba(255,255,255,0.03)' }, ticks: { color: '#8899bb', callback: v => '$'+v, font: { size: 10 } } }
+      }
+    }
+  });
+}
+
+updateDashboard();
+
+
+// ============================================================
+// SECTION: DAILY FOCUS TIMER (Pomodoro)
+// ============================================================
+
+const TIMER_RING = document.getElementById('timer-ring');
+const CIRCUMFERENCE = 603.19; // 2 * π * 96
+
+let timerMode     = 'focus';
+let timerDuration = 25 * 60; // seconds
+let timerRemain   = timerDuration;
+let timerRunning  = false;
+let timerInterval = null;
+let sessionCount  = 1;
+let focusSessions = LS.get('apex_timer_sessions', 0);
+let totalFocusMin = LS.get('apex_timer_total', 0);
+
+document.getElementById('timer-focus-count').textContent = focusSessions;
+document.getElementById('timer-total-time').textContent  = totalFocusMin + 'm';
+
+function setTimerMode(mode, minutes) {
+  if (timerRunning) return;
+  timerMode     = mode;
+  timerDuration = minutes * 60;
+  timerRemain   = timerDuration;
+  updateTimerDisplay();
+  updateTimerRing();
+
+  document.querySelectorAll('.timer-mode-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('mode-' + mode).classList.add('active');
+
+  const labels = { focus: 'FOCUS SESSION', short: 'SHORT BREAK', long: 'LONG BREAK' };
+  document.getElementById('timer-label').textContent = labels[mode];
+}
+
+function updateTimerDisplay() {
+  const m = Math.floor(timerRemain / 60);
+  const s = timerRemain % 60;
+  document.getElementById('timer-display').textContent =
+    String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+}
+
+function updateTimerRing() {
+  const progress = timerRemain / timerDuration;
+  const offset   = CIRCUMFERENCE * (1 - progress);
+  TIMER_RING.style.strokeDashoffset = offset;
+  // Color feedback
+  if (progress <= 0.25) TIMER_RING.setAttribute('stroke', '#f43f5e');
+  else TIMER_RING.setAttribute('stroke', 'url(#timerGrad)');
+}
+
+function toggleTimer() {
+  if (timerRunning) {
+    pauseTimer();
+  } else {
+    startTimer();
+  }
+}
+
+function startTimer() {
+  timerRunning = true;
+  const btn = document.getElementById('timer-toggle-btn');
+  btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg> Pause';
+
+  timerInterval = setInterval(() => {
+    if (timerRemain <= 0) {
+      completeSession();
+      return;
+    }
+    timerRemain--;
+    updateTimerDisplay();
+    updateTimerRing();
+  }, 1000);
+}
+
+function pauseTimer() {
+  timerRunning = false;
+  clearInterval(timerInterval);
+  const btn = document.getElementById('timer-toggle-btn');
+  btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="5 3 19 12 5 21 5 3"/></svg> Resume';
+}
+
+function resetTimer() {
+  pauseTimer();
+  timerRemain = timerDuration;
+  updateTimerDisplay();
+  updateTimerRing();
+  const btn = document.getElementById('timer-toggle-btn');
+  btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="5 3 19 12 5 21 5 3"/></svg> Start';
+}
+
+function skipTimer() {
+  completeSession();
+}
+
+function completeSession() {
+  pauseTimer();
+  const taskLabel = document.getElementById('timer-task').value.trim() || 'Focus session';
+
+  if (timerMode === 'focus') {
+    focusSessions++;
+    totalFocusMin += Math.round(timerDuration / 60);
+    LS.set('apex_timer_sessions', focusSessions);
+    LS.set('apex_timer_total', totalFocusMin);
+    document.getElementById('timer-focus-count').textContent = focusSessions;
+    document.getElementById('timer-total-time').textContent  = totalFocusMin + 'm';
+    sessionCount++;
+    document.getElementById('timer-session-count').textContent = sessionCount;
+
+    // Log
+    const log  = document.getElementById('session-log');
+    const time = new Date().toLocaleTimeString();
+    const span = document.createElement('span');
+    span.textContent = `✅ ${time} — ${Math.round(timerDuration/60)}m Focus: "${taskLabel}"`;
+    if (log.firstChild && log.firstChild.style && log.firstChild.style.color === 'var(--text-muted)') {
+      log.innerHTML = '';
+    }
+    log.prepend(span);
+    showToast('🎯 Focus session complete! Take a break.');
+  } else {
+    showToast('☕ Break done! Ready to focus?');
+  }
+
+  timerRemain = timerDuration;
+  updateTimerDisplay();
+  updateTimerRing();
+  const btn = document.getElementById('timer-toggle-btn');
+  btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="5 3 19 12 5 21 5 3"/></svg> Start';
+}
+
+
+// ============================================================
+// SECTION: INITIALIZE — runs after full DOM is ready
+// ============================================================
+
+// Initialize Lucide icons ONCE (converts data-lucide attrs → SVG)
+lucide.createIcons();
+
+// Initialize timer display
+updateTimerDisplay();
+updateTimerRing();
+
+// Enter key support for journal inputs
+['j-pair','j-setup','j-pl','j-note'].forEach(id => {
+  document.getElementById(id).addEventListener('keydown', e => {
+    if (e.key === 'Enter') addJournalEntry();
+  });
+});
+
+// Enter key support for watchlist inputs
+['w-symbol','w-price','w-type','w-note'].forEach(id => {
+  document.getElementById(id).addEventListener('keydown', e => {
+    if (e.key === 'Enter') addWatchItem();
+  });
+});
+
+// NOTE: Analytics/Growth/Discipline charts are intentionally NOT called here.
+// They are rendered on-demand when the user navigates to those pages.
+// Calling Chart.js on display:none canvases causes 0x0 rendering bugs.
+// updateDashboard() IS called because #page-dashboard is visible on load.
+
+console.log('%c APEX VELOCITY DASHBOARD ', 'background:#8b5cf6;color:white;font-size:14px;font-weight:bold;padding:4px 8px;border-radius:4px;');
+console.log('%c v2 — All bugs fixed. 10 features active. ', 'color:#10b981;');
+</script>
+
+</body>
+</html>
